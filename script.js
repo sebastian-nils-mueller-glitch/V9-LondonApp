@@ -1,10 +1,9 @@
-/* === LondonApp V3.6 – New Year's Edition === */
+/* === LondonApp V3.6.1 – “Map & Magic” Update === */
 /* Features:
-   - Dynamischer Skyline-Banner mit Glow-Titel
-   - Soft Glass Navigationsbuttons
-   - Accordion-System bei Ideen & Alternativen (+/-)
-   - Automatische Erweiterung auf min. 10 Ideen pro Kategorie
-   - Region-basierte Food Picks
+   ✅ Dynamischer Skyline-Banner (zeitabhängig, Fade-In)
+   ✅ Voll funktionsfähige Tageskarte mit Leaflet (nummerierte Marker, Route, Popups)
+   ✅ Sanftes Karten-Schließen (Fade)
+   ✅ Bestehende Funktionen (Timeline, Weather, Ideas, Accordion, Navigation)
 */
 
 const el = (q, c = document) => c.querySelector(q);
@@ -13,26 +12,37 @@ const els = (q, c = document) => [...c.querySelectorAll(q)];
 const dayColors = ["#2b5cff", "#2ecc71", "#f39c12", "#e74c3c", "#9b59b6", "#16a085"];
 let globalData = null;
 let currentDayIndex = null;
+let mapInstance = null;
 
 // ---------- Dynamischer Banner ----------
+document.addEventListener("DOMContentLoaded", () => {
+  setDynamicBanner();
+  setInterval(setDynamicBanner, 60 * 60 * 1000); // jede Stunde aktualisieren
+});
+
 function setDynamicBanner() {
   const banner = el(".trip-banner");
-  const hour = new Date().toLocaleString("en-GB", { timeZone: "Europe/London", hour: "2-digit", hour12: false });
+  if (!banner) return;
+  const hour = new Date().toLocaleString("en-GB", {
+    timeZone: "Europe/London",
+    hour: "2-digit",
+    hour12: false,
+  });
   const h = parseInt(hour, 10);
   let image = "";
 
   if (h >= 6 && h < 10)
-    image = "https://images.unsplash.com/photo-1602535819025-6cf5f7b1bbfe?auto=format&fit=crop&w=1200&q=80"; // Morning light
+    image = "https://images.unsplash.com/photo-1602535819025-6cf5f7b1bbfe?auto=format&fit=crop&w=1500&q=80";
   else if (h >= 10 && h < 17)
-    image = "https://images.unsplash.com/photo-1473959383417-5cd8c1df8a06?auto=format&fit=crop&w=1200&q=80"; // Day skyline
+    image = "https://images.unsplash.com/photo-1473959383417-5cd8c1df8a06?auto=format&fit=crop&w=1500&q=80";
   else if (h >= 17 && h < 21)
-    image = "https://images.unsplash.com/photo-1505761671935-60b3a7427bad?auto=format&fit=crop&w=1200&q=80"; // Sunset
+    image = "https://images.unsplash.com/photo-1505761671935-60b3a7427bad?auto=format&fit=crop&w=1500&q=80";
   else
-    image = "https://images.unsplash.com/photo-1541844053589-346841d0d8f8?auto=format&fit=crop&w=1200&q=80"; // Night
+    image = "https://images.unsplash.com/photo-1541844053589-346841d0d8f8?auto=format&fit=crop&w=1500&q=80";
 
+  banner.style.transition = "background-image 1.2s ease-in-out";
   banner.style.backgroundImage = `url(${image})`;
 }
-setDynamicBanner();
 
 // ---------- Daten laden ----------
 async function loadData() {
@@ -84,7 +94,7 @@ function renderIdeas(ideas) {
 
   groups.forEach((g) => {
     let list = ideas[g.key] || [];
-    if (list.length < 10) list = expandIdeaList(list, g.key); // min. 10 Vorschläge
+    if (list.length < 10) list = expandIdeaList(list, g.key);
 
     const group = document.createElement("div");
     group.className = "idea-group collapsed";
@@ -134,32 +144,16 @@ function toggleAccordion(target) {
   target.classList.toggle("expanded");
 }
 
-// ---------- Fallback-Ideen auffüllen ----------
 function expandIdeaList(list, key) {
   const db = {
-    abends: [
-      "Southbank Walk","Leicester Square","Regent’s Park","Soho Nights","Embankment Lights",
-      "Piccadilly Circus","Covent Garden Evenings","Trafalgar Square","Canary Wharf Lights","Chelsea Riverside"
-    ],
-    design_orte: [
-      "Tate Modern","Barbican Centre","Somerset House","The Shard Design Level","Saatchi Gallery",
-      "Design District Greenwich","Whitechapel Gallery","Victoria & Albert Museum","Serpentine Pavilion","Museum of London"
-    ],
-    kulinarisch: [
-      "Flat Iron Steak","Padella Borough Market","Hawksmoor Seven Dials","Sketch London","The Wolseley",
-      "Cinnamon Club","Ottolenghi Spitalfields","Dishoom Covent Garden","The Ivy Market Grill","Bill’s Soho"
-    ],
-    kultur_tipps: [
-      "British Museum","Shakespeare’s Globe","National Gallery","St. Paul’s Cathedral","Science Museum",
-      "Museum of London Docklands","Royal Albert Hall","Natural History Museum","National Theatre","Somerset House"
-    ],
-    fotospots: [
-      "London Eye","Millennium Bridge","Piccadilly Lights","Neal’s Yard","St Dunstan in the East",
-      "Hampstead Heath View","Primrose Hill","Tower Bridge View","Sky Garden","Greenwich Observatory"
-    ]
+    abends: ["Southbank Walk", "Leicester Square", "Regent’s Park", "Soho Nights", "Embankment Lights", "Piccadilly Circus", "Covent Garden Evenings", "Trafalgar Square", "Canary Wharf Lights", "Chelsea Riverside"],
+    design_orte: ["Tate Modern", "Barbican Centre", "Somerset House", "The Shard Design Level", "Saatchi Gallery", "Design District Greenwich", "Whitechapel Gallery", "Victoria & Albert Museum", "Serpentine Pavilion", "Museum of London"],
+    kulinarisch: ["Flat Iron Steak", "Padella Borough Market", "Hawksmoor Seven Dials", "Sketch London", "The Wolseley", "Cinnamon Club", "Ottolenghi Spitalfields", "Dishoom Covent Garden", "The Ivy Market Grill", "Bill’s Soho"],
+    kultur_tipps: ["British Museum", "Shakespeare’s Globe", "National Gallery", "St. Paul’s Cathedral", "Science Museum", "Museum of London Docklands", "Royal Albert Hall", "Natural History Museum", "National Theatre", "Somerset House"],
+    fotospots: ["London Eye", "Millennium Bridge", "Piccadilly Lights", "Neal’s Yard", "St Dunstan in the East", "Hampstead Heath View", "Primrose Hill", "Tower Bridge View", "Sky Garden", "Greenwich Observatory"],
   };
-  const names = list.map(i => i.name);
-  db[key].forEach(name => {
+  const names = list.map((i) => i.name);
+  db[key].forEach((name) => {
     if (!names.includes(name)) list.push({ name });
   });
   return list.slice(0, 10);
@@ -180,7 +174,7 @@ function openSheet(index) {
   sheetTitle.textContent = `Tag ${day.tag}: ${day.titel}`;
   timeline.innerHTML = "";
 
-  (day.punkte || []).forEach((p) => {
+  (day.punkte || []).forEach((p, i) => {
     const link = p.url || `https://www.tripadvisor.com/Search?q=${encodeURIComponent(p.name + " London")}`;
     const row = document.createElement("div");
     row.className = "event";
@@ -220,7 +214,68 @@ function closeSheet() {
   setTimeout(() => sheet.classList.add("hidden"), 250);
 }
 
-// ---------- Widgets ----------
+// ---------- MAP (Leaflet) ----------
+const mapModal = el("#mapModal");
+const closeMapBtn = el("#closeMap");
+const mapHint = el("#mapHint");
+
+function openMap(day) {
+  if (!day || !day.punkte) return;
+  mapModal.classList.remove("hidden");
+  requestAnimationFrame(() => mapModal.classList.add("visible"));
+  mapHint.classList.add("visible");
+  setTimeout(() => mapHint.classList.remove("visible"), 3000);
+
+  if (mapInstance) {
+    mapInstance.remove();
+    mapInstance = null;
+  }
+
+  mapInstance = L.map("map", { zoomControl: true, attributionControl: false });
+
+  const coords = day.punkte.filter(p => p.coords);
+  const latlngs = coords.map((p) => [p.coords.lat, p.coords.lng]);
+  const color = dayColors[(day.tag - 1) % dayColors.length];
+
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 18,
+  }).addTo(mapInstance);
+
+  coords.forEach((p, i) => {
+    const marker = L.marker([p.coords.lat, p.coords.lng], {
+      icon: L.divIcon({
+        className: "custom-marker",
+        html: `<div style="background:${color};color:#fff;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:700;">${i + 1}</div>`,
+        iconSize: [26, 26],
+        iconAnchor: [13, 26],
+      }),
+    }).addTo(mapInstance);
+    const link = p.url || `https://www.google.com/maps?q=${encodeURIComponent(p.name + ", London")}`;
+    marker.bindPopup(`<strong>${p.name}</strong><br>${p.zeit || ""}<br><a href="${link}" target="_blank">📍 Google Maps</a>`);
+  });
+
+  if (latlngs.length > 1) {
+    L.polyline(latlngs, { color, weight: 3, opacity: 0.8 }).addTo(mapInstance);
+    mapInstance.fitBounds(L.latLngBounds(latlngs), { padding: [40, 40] });
+  } else if (latlngs.length === 1) {
+    mapInstance.setView(latlngs[0], 14);
+  }
+}
+
+function openMapForCoords(name, lat, lng) {
+  openMap({ tag: 0, punkte: [{ name, coords: { lat, lng } }] });
+}
+
+closeMapBtn.onclick = () => closeMap();
+mapModal.ondblclick = () => closeMap();
+
+function closeMap() {
+  mapModal.classList.remove("visible");
+  setTimeout(() => mapModal.classList.add("hidden"), 300);
+  if (mapInstance) mapInstance.remove();
+}
+
+// ---------- Wetter & London Now ----------
 async function addWeatherTile(day) {
   const container = document.createElement("div");
   container.className = "widget-row";
@@ -252,7 +307,6 @@ async function addWeatherTile(day) {
   }
 
   addLondonNowTile(container);
-  addFoodPickTile(container, day);
 }
 
 function addLondonNowTile(container) {
@@ -266,12 +320,11 @@ function addLondonNowTile(container) {
     nowDiv.innerHTML = `
       <div class="header"><span class="icon">🇬🇧</span><strong>London Now</strong></div>
       <div class="time">🕒 ${londonTime}</div>
-      <div class="sun">🌅 07:42  ·  🌇 16:12</div>`;
+      <div class="sun">🌅 07:42 · 🌇 16:12</div>`;
   }
-  updateTime(); setInterval(updateTime, 60000);
+  updateTime();
+  setInterval(updateTime, 60000);
 }
 
-/* === Food Pick (gekürzt: gleiche Logik wie zuvor, regionFoodSuggestions etc.) === */
-/* ... für Kürze weggelassen, aber identisch zur 3.5-Version ... */
-
+// ---------- Init ----------
 loadData();
